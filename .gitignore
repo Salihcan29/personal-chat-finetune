@@ -1,0 +1,26 @@
+# Personal data — never commit
+data/
+checkpoints/
+*.jsonl
+
+# Ignore .txt everywhere except examples/
+*.txt
+!examples/*.txt
+
+# Build artifacts
+__pycache__/
+*.pyc
+*.pyo
+.eggs/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# macOS
+.DS_Store
+
+# Secrets
+.env
