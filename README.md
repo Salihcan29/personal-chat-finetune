@@ -1,6 +1,10 @@
 # Personal Chat Fine-tune
 
-Fine-tune a small LLM on your own WhatsApp conversations — creating a model that chats in your style.
+I built this to answer a simple question: *what if I fine-tuned an LLM on my own messages?*
+
+Using WhatsApp's built-in export feature, I trained a small language model on my real conversations to see how well it could learn my writing style. If you're curious, you can try the same thing with your own chats — the pipeline handles everything from raw export to a working model.
+
+I'm still running experiments. If the results are good, I plan to develop this further and share my findings here.
 
 Supports two backends depending on your hardware:
 
