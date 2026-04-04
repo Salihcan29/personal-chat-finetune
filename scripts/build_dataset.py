@@ -24,8 +24,26 @@ def parse_timestamp(msg):
     return None
 
 
+def sort_messages_chronologically(messages):
+    """
+    Merge multiple chat exports into one timeline. Required when ``data/raw/`` has several
+    ``*.txt`` files so session boundaries use real time gaps, not file order.
+    """
+    return [
+        m
+        for _, m in sorted(
+            enumerate(messages),
+            key=lambda ix_m: (
+                parse_timestamp(ix_m[1]) is None,
+                parse_timestamp(ix_m[1]) or datetime.min,
+                ix_m[0],
+            ),
+        )
+    ]
+
+
 def split_into_sessions(messages, gap_hours=1):
-    """Group messages into sessions based on time gaps between them."""
+    """Group messages into sessions based on time gaps."""
     sessions, current = [], []
 
     for msg in messages:
@@ -48,46 +66,62 @@ def split_into_sessions(messages, gap_hours=1):
     return sessions
 
 
-def session_to_turns(session, min_chars=10):
-    """Merge consecutive same-sender messages into single turns."""
+def session_to_turns(session, min_chars=2, max_msg_chars=500):
+    """
+    Merge consecutive same-sender messages into single turns.
+
+    - min_chars=2: keeps short but meaningful messages like "d", "ok", emojis, "Nasıl"
+    - max_msg_chars: drops pastes/articles that are clearly not chat messages
+    - Emojis are always preserved
+    """
     turns = []
     for msg in session:
-        if len(msg["text"]) < min_chars:
+        text = msg["text"].strip()
+
+        # Drop truly empty messages
+        if not text:
             continue
+
+        # Drop excessively long messages (pastes, articles)
+        if len(text) > max_msg_chars:
+            continue
+
+        if len(text) < min_chars:
+            continue
+
         role = "assistant" if msg["is_me"] else "user"
+
         if turns and turns[-1]["role"] == role:
-            turns[-1]["content"] += "\n" + msg["text"]
+            turns[-1]["content"] += "\n" + text
         else:
-            turns.append({"role": role, "content": msg["text"]})
+            turns.append({"role": role, "content": text})
+
     return turns
 
 
-def chunk_turns(turns, max_turns=30):
-    """Split very long conversations into chunks of max_turns."""
-    if len(turns) <= max_turns:
-        return [turns]
-    chunks = []
-    for i in range(0, len(turns), max_turns):
-        chunk = turns[i:i + max_turns]
-        if len(chunk) >= 2:
-            chunks.append(chunk)
-    return chunks
-
-
-def build_conversations(sessions, min_chars=10, max_turns=30):
+def build_conversations(sessions, min_chars=2, max_msg_chars=500, min_turns=6, max_turns=30):
     conversations = []
 
     for session in sessions:
-        turns = session_to_turns(session, min_chars)
+        turns = session_to_turns(session, min_chars, max_msg_chars)
 
-        # Must have at least one of your turns and at least 2 turns total
-        if len(turns) < 2:
+        # Drop sessions that are too short
+        if len(turns) < min_turns:
             continue
+
+        # Must have at least one of your turns
         if not any(t["role"] == "assistant" for t in turns):
             continue
 
-        turns = turns[:max_turns]
-        conversations.append({"messages": turns})
+        # Start from the first user turn so conversations have proper context
+        while turns and turns[0]["role"] == "assistant":
+            turns = turns[1:]
+
+        # Re-check length after trimming
+        if len(turns) < min_turns:
+            continue
+
+        conversations.append({"messages": turns[:max_turns]})
 
     return conversations
 
@@ -106,26 +140,3 @@ def save(conversations, output_path):
         for c in conversations:
             f.write(json.dumps(c, ensure_ascii=False) + "\n")
     print(f"Saved {len(conversations)} conversations to {output_path}")
-
-
-if __name__ == "__main__":
-    import argparse
-    p = argparse.ArgumentParser()
-    p.add_argument("--input", default="data/processed/parsed.jsonl")
-    p.add_argument("--output_dir", default="data/processed")
-    p.add_argument("--gap_hours", type=float, default=1.0)
-    p.add_argument("--min_chars", type=int, default=10)
-    p.add_argument("--max_turns", type=int, default=30)
-    args = p.parse_args()
-
-    messages = load_messages(args.input)
-    sessions = split_into_sessions(messages, args.gap_hours)
-    print(f"Found {len(sessions):,} conversation sessions")
-
-    convos = build_conversations(sessions, args.min_chars, args.max_turns)
-    train, valid = split_train_valid(convos)
-
-    out = Path(args.output_dir)
-    save(train, out / "train.jsonl")
-    save(valid, out / "valid.jsonl")
-    print(f"Total: {len(convos):,} | Train: {len(train):,} | Valid: {len(valid):,}")

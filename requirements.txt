@@ -1,0 +1,2 @@
+# Install PyTorch for your machine (https://pytorch.org), then:
+unsloth==2026.4.2

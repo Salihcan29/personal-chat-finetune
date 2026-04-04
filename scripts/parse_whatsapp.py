@@ -1,7 +1,6 @@
 import re
 import json
 from pathlib import Path
-from datetime import datetime
 
 
 PATTERNS = [
@@ -9,6 +8,7 @@ PATTERNS = [
     re.compile(r"^(\d{1,2}[./]\d{1,2}[./]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s+-\s+([^:]+):\s(.+)$"),
 ]
 
+# Pure system/event messages — no sender, no content worth keeping
 SYSTEM_PHRASES = [
     "messages and calls are end-to-end encrypted",
     "missed voice call",
@@ -16,12 +16,8 @@ SYSTEM_PHRASES = [
     "changed the group",
     "added you",
     "left",
-    "<media omitted>",
     "null",
-    "you deleted this message",
-    "this message was deleted",
 ]
-
 
 def parse_line(line):
     for pattern in PATTERNS:
@@ -47,10 +43,10 @@ def parse_file(path, your_name):
             if parsed:
                 if current:
                     messages.append(current)
-                if not is_system_message(parsed["text"]):
-                    current = parsed
-                else:
+                if is_system_message(parsed["text"]):
                     current = None
+                else:
+                    current = parsed
             elif current and line.strip():
                 current["text"] += "\n" + line.strip()
 
@@ -78,15 +74,3 @@ def save(messages, output_path):
         for m in messages:
             f.write(json.dumps(m, ensure_ascii=False) + "\n")
     print(f"Saved {len(messages)} messages to {output_path}")
-
-
-if __name__ == "__main__":
-    import argparse
-    p = argparse.ArgumentParser()
-    p.add_argument("--input_dir", default="data/raw")
-    p.add_argument("--output", default="data/processed/parsed.jsonl")
-    p.add_argument("--your_name", required=True)
-    args = p.parse_args()
-
-    msgs = parse_all(args.input_dir, args.your_name)
-    save(msgs, args.output)

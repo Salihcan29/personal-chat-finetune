@@ -1,26 +1,27 @@
-# Personal data — never commit
-data/
+# Personal data & model outputs (``data/`` layout is tracked — see data/README.md)
+adapter/
+outputs/
 checkpoints/
 *.jsonl
 
-# Ignore .txt everywhere except examples/
+# WhatsApp exports (not examples)
 *.txt
 !examples/*.txt
+!requirements.txt
 
-# Build artifacts
 __pycache__/
 *.pyc
 *.pyo
 .eggs/
 *.egg-info/
 
-# IDE
 .idea/
 .vscode/
 *.iml
 
-# macOS
 .DS_Store
 
-# Secrets
 .env
+
+# Local tooling
+.claude/
