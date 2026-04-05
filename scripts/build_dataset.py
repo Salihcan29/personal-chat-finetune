@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import json
 import random
+import re
 from pathlib import Path
 from datetime import datetime, timedelta
 
@@ -42,8 +45,16 @@ def sort_messages_chronologically(messages):
     ]
 
 
-def split_into_sessions(messages, gap_hours=1):
-    """Group messages into sessions based on time gaps."""
+def split_into_sessions(messages, gap_hours=1.0, max_session_hours=None):
+    """
+    Group messages into sessions.
+
+    - **gap_hours**: if silence between two consecutive messages exceeds this, start a
+      new session (end of a lull).
+    - **max_session_hours**: cap wall-clock length of one session. Without this, a
+      chain where someone replies every 40 minutes can stay ``gap_hours``-legal for
+      many hours and become one bogus “conversation”. Set e.g. 1.0–2.0 in ``config``.
+    """
     sessions, current = [], []
 
     for msg in messages:
@@ -53,17 +64,53 @@ def split_into_sessions(messages, gap_hours=1):
 
         prev_ts = parse_timestamp(current[-1])
         curr_ts = parse_timestamp(msg)
+        first_ts = parse_timestamp(current[0])
 
         if prev_ts and curr_ts and (curr_ts - prev_ts) > timedelta(hours=gap_hours):
             sessions.append(current)
             current = [msg]
-        else:
-            current.append(msg)
+            continue
+
+        if (
+            max_session_hours is not None
+            and first_ts is not None
+            and curr_ts is not None
+            and (curr_ts - first_ts) > timedelta(hours=max_session_hours)
+        ):
+            sessions.append(current)
+            current = [msg]
+            continue
+
+        current.append(msg)
 
     if current:
         sessions.append(current)
 
     return sessions
+
+
+def _is_media_only_line(s: str) -> bool:
+    t = s.strip()
+    if not t:
+        return False
+    cf = t.casefold()
+    return cf in ("[görsel]", "<media omitted>")
+
+
+def _collapse_duplicate_media_lines(content: str) -> str:
+    """Collapse consecutive media-only lines when same-role messages are merged."""
+    lines = content.split("\n")
+    out: list[str] = []
+    prev_media = False
+    for line in lines:
+        if _is_media_only_line(line):
+            if not prev_media:
+                out.append(line.strip())
+            prev_media = True
+        else:
+            prev_media = False
+            out.append(line)
+    return "\n".join(out).strip()
 
 
 def session_to_turns(session, min_chars=2, max_msg_chars=500):
@@ -92,7 +139,9 @@ def session_to_turns(session, min_chars=2, max_msg_chars=500):
         role = "assistant" if msg["is_me"] else "user"
 
         if turns and turns[-1]["role"] == role:
-            turns[-1]["content"] += "\n" + text
+            turns[-1]["content"] = _collapse_duplicate_media_lines(
+                turns[-1]["content"] + "\n" + text
+            )
         else:
             turns.append({"role": role, "content": text})
 
@@ -100,6 +149,15 @@ def session_to_turns(session, min_chars=2, max_msg_chars=500):
 
 
 def build_conversations(sessions, min_chars=2, max_msg_chars=500, min_turns=6, max_turns=30):
+    """
+    Build one training row per WhatsApp session (after ``session_to_turns``).
+
+    Roles: ``assistant`` = you, ``user`` = peer. Truncation is only ``turns[:max_turns]``
+    (tail). Never ``turns[k:]`` for ``k > 0``.
+
+    Rows **must start with ``user``** (no ``assistant``-first examples). Do not merge your
+    lines into ``user``. Sessions whose first turn is you are **skipped** entirely.
+    """
     conversations = []
 
     for session in sessions:
@@ -113,15 +171,11 @@ def build_conversations(sessions, min_chars=2, max_msg_chars=500, min_turns=6, m
         if not any(t["role"] == "assistant" for t in turns):
             continue
 
-        # Start from the first user turn so conversations have proper context
-        while turns and turns[0]["role"] == "assistant":
-            turns = turns[1:]
-
-        # Re-check length after trimming
-        if len(turns) < min_turns:
+        prefix = turns[:max_turns]
+        if not prefix or prefix[0]["role"] != "user":
             continue
 
-        conversations.append({"messages": turns[:max_turns]})
+        conversations.append({"messages": prefix})
 
     return conversations
 

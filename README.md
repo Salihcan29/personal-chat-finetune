@@ -16,8 +16,8 @@ Edit **`config.py`** (`YOUR_NAME`, `PEER_NAME`, paths, hyperparameters).
 
 ## Pipeline
 
-1. Put one or more WhatsApp **`*.txt`** exports in **`data/raw/`** (see `examples/README.md`). All files are merged and sorted by time.
-2. **`python prepare_dataset.py`** — writes `data/processed/parsed.jsonl`, `train.jsonl`, `valid.jsonl`.
+1. Put one or more WhatsApp **`*.txt`** exports in **`data/raw/`** (see `examples/README.md`). Each file is one chat; sessions and parsed output stay **per file** (no global time merge across chats).
+2. **`python prepare_dataset.py`** — writes `data/processed/parsed_by_chat/<chat>.jsonl`, `train.jsonl`, `valid.jsonl`.
 3. **`python train.py`** — reads `data/processed/train.jsonl`, **wipes that file after loading**, trains, saves to **`adapter/`**.
 4. **`python chat.py`** — loads **`adapter/`** and runs the REPL.
 

@@ -34,6 +34,8 @@ def is_system_message(text):
 
 
 def parse_file(path, your_name):
+    """One export file = one WhatsApp chat. ``chat_file`` is set so merges never mix threads."""
+    path = Path(path)
     messages = []
     current = None
 
@@ -55,6 +57,7 @@ def parse_file(path, your_name):
 
     for m in messages:
         m["is_me"] = m["sender"].lower() == your_name.lower()
+        m["chat_file"] = path.name
 
     return messages
 

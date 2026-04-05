@@ -3,7 +3,7 @@
 | Folder | Contents |
 |--------|----------|
 | **`raw/`** | WhatsApp export `*.txt` files (you add these — not committed). |
-| **`processed/`** | Generated `parsed.jsonl`, `train.jsonl`, `valid.jsonl` from `prepare_dataset.py` (not committed). |
+| **`processed/`** | Generated `parsed_by_chat/*.jsonl`, `train.jsonl`, `valid.jsonl` from `prepare_dataset.py` (not committed). |
 
 How to export chats from your phone → **`examples/README.md`**.
 

@@ -37,14 +37,23 @@ One chat often does not contain enough of *your* messages for good fine-tuning. 
 - Use the **same phone / WhatsApp account** so your display name is consistent.
 - In **`config.py`**, set **`YOUR_NAME`** to match **exactly** how your name appears in the export (case-insensitive).
 
-All messages from every file are **merged and sorted by date/time** before building conversation sessions, so time gaps and sessions stay meaningful across chats.
+Each **`.txt` file is one WhatsApp chat**. Messages are sorted by time **inside that file only**; **sessions and training rows never mix two exports**, so talking to three people in parallel (three files) does not interleave unrelated threads into one conversation.
+
+### Session boundaries (`GAP_MINUTES`, `MAX_SESSION_HOURS`)
+
+A training “conversation” is built from a **session**: messages in time order until a split happens.
+
+- **`GAP_MINUTES`** — if the **silence** between two consecutive messages is longer than this, a new session starts. Default is **5 minutes**.
+- **`MAX_SESSION_HOURS`** — a session cannot span more than this **wall‑clock** time from first message to last, even when every gap stays under `GAP_MINUTES` (stops long ping‑pong threads).
+
+Edit both in **`config.py`** if your `train.jsonl` rows still feel mixed.
 
 ### Chat labels in `config.py` (`PEER_NAME` / `ASSISTANT_NAME`)
 
 Training turns everyone who is **not** you into a single **user** role and your lines into **assistant**. In **`chat.py`**, `PEER_NAME` and `ASSISTANT_NAME` are only the **prompt prefixes** in the terminal (defaults: Alice / Bob, like a generic two-person thread).
 
 - **One export (one contact):** feel free to set them to that person’s name and yours — it matches how you think about the thread.
-- **Several exports merged:** many different people are still trained as one **user** side; the model only learns **your** voice on the assistant side. Custom names then **do not** map one label to one real contact — they are just labels. Use generic names (Alice / Bob) or anything you like; do not expect “peer = contact A” across mixed chats.
+- **Several exports in `data/raw/`:** each file still produces its own sessions; `train.jsonl` is the union of all of them. Within **one** group chat file, everyone who is not you is still a single **user** role (the model does not separate “which friend” by name unless you change the pipeline). Custom `PEER_NAME` / `ASSISTANT_NAME` are only REPL labels.
 
 ## Checklist before `python prepare_dataset.py`
 

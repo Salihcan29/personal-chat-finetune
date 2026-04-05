@@ -12,16 +12,23 @@ YOUR_NAME = "salihcan"
 # --- Data layout ---
 DATA_RAW = ROOT / "data" / "raw"
 DATA_PROCESSED = ROOT / "data" / "processed"
-PARSED_JSONL = DATA_PROCESSED / "parsed.jsonl"
+# One JSONL per WhatsApp export (same basename as ``data/raw/*.txt``) — never one merged timeline.
+PARSED_BY_CHAT_DIR = DATA_PROCESSED / "parsed_by_chat"
 TRAIN_JSONL = DATA_PROCESSED / "train.jsonl"
 VALID_JSONL = DATA_PROCESSED / "valid.jsonl"
 
 # Session / turn filtering (used by scripts/build_dataset.py)
-GAP_HOURS = 1.0
+# Silence longer than this between two consecutive messages → new session.
+GAP_MINUTES = 5
+# Optional cap on wall-clock session length. ``None`` = only split on silence above.
+# A numeric value starts a **new** session mid-thread when the span is exceeded, so
+# those rows can look like they begin in the middle of a chat — avoid if you want
+# only gap-based boundaries.
+MAX_SESSION_HOURS = None
 MIN_CHARS = 2
 MAX_MSG_CHARS = 500
 MIN_TURNS = 6
-MAX_TURNS = 30
+MAX_TURNS = 20
 
 # --- Training (Unsloth + TRL) ---
 MODEL_ID = "Qwen/Qwen3.5-2B"
